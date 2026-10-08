@@ -14,7 +14,7 @@ class StoreProjectRequest extends FormRequest
         return [
             // The key is part of every issue URL and issue key ("API-12"),
             // so it is restricted to a short, URL-safe, uppercase format.
-            'key' => ['required', 'string', 'regex:/^[A-Z][A-Z0-9]{1,9}$/', 'unique:projects,key'],
+            'key' => ['required', 'string', 'regex:/^[A-Z][A-Z0-9]{1,9}\z/', 'unique:projects,key'],
             'name' => ['required', 'string', 'max:120'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ];

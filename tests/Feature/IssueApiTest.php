@@ -81,6 +81,17 @@ final class IssueApiTest extends TestCase
         $this->patchJson('/api/v1/projects/API/issues/2', ['title' => 'Hijack'])->assertNotFound();
     }
 
+    public function test_malformed_identifiers_are_not_found_on_any_database(): void
+    {
+        Issue::factory()->for($this->project)->create();
+
+        // On MySQL these would otherwise match API / issue 1 through
+        // case-insensitive collation and string-to-integer coercion.
+        $this->getJson('/api/v1/projects/api/issues/1')->assertNotFound()->assertJsonPath('error.code', 'not_found');
+        $this->getJson('/api/v1/projects/API/issues/1abc')->assertNotFound()->assertJsonPath('error.code', 'not_found');
+        $this->getJson('/api/v1/projects/API/issues/1')->assertOk();
+    }
+
     public function test_it_filters_by_multiple_statuses(): void
     {
         Issue::factory()->for($this->project)->status(IssueStatus::Open)->create();
