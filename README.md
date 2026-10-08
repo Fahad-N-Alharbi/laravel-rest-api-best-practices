@@ -1,4 +1,8 @@
-# REST API Design: Issue Tracker
+# Laravel REST API Best Practices
+
+![PHP 8.3+](https://img.shields.io/badge/PHP-8.3%2B-777BB4) ![Laravel 12](https://img.shields.io/badge/Laravel-12-FF2D20) ![License: MIT](https://img.shields.io/badge/License-MIT-blue)
+
+## Overview
 
 Project 01 of the **Backend Engineering Lab**: a small issue-tracker API built with Laravel 12. It shows the decisions that make a REST API predictable for its clients: resource naming, validation, response shapes, pagination, filtering, and error handling.
 
@@ -25,6 +29,7 @@ This project defines **one contract** for all of these and applies it to every e
 | Resource design | Versioned (`/api/v1`), plural nouns, nested only where ownership is real: `/projects/{key}/issues/{number}` |
 | Public identifiers | Projects use a human key (`API`). Issues use a per-project number (`API-12`). Database IDs are never exposed. |
 | Child isolation | Issues are resolved **through** their parent (scoped route model binding), so an issue from another project returns 404 |
+| Identifier constraints | Route patterns reject `/projects/api` and `/issues/1abc` before querying, so MySQL's case-insensitive collation and string-to-integer coercion cannot match a different record than SQLite would |
 | Validation | One FormRequest per write operation. Status is `prohibited` on create, and the project key is `prohibited` on update. |
 | Responses | API Resources with ISO 8601 timestamps, enum labels, and `links.self` |
 | Collections | `?filter[...]`, `?sort=-a,b`, `?per_page=`, `?page=`, validated by one shared base request |
@@ -95,8 +100,8 @@ tests/                      Feature (HTTP contract) + Unit (workflow rules)
 ## Installation
 
 ```bash
-git clone <repository-url> rest-api-design
-cd rest-api-design
+git clone https://github.com/Fahad-N-Alharbi/laravel-rest-api-best-practices.git
+cd laravel-rest-api-best-practices
 composer install
 cp .env.example .env
 php artisan key:generate
@@ -290,6 +295,8 @@ Every error under `/api/*` has the same shape. `details` is present only when th
 
 Tests use an in-memory SQLite database (configured in `phpunit.xml`), so no database server is needed.
 
+The suite does not run against MySQL. In particular, it does not exercise concurrent issue creation: the row lock that serializes issue numbering only matters on MySQL/InnoDB under real concurrency. A MySQL service in CI is planned (see Future Improvements).
+
 ```bash
 composer test
 # or
@@ -330,3 +337,9 @@ composer lint
 - Cursor pagination as an opt-in for API consumers that sync data
 - Issue comments and assignees as additional nested resources
 - Idempotency keys for `POST` to make client retries safe
+- A CI pipeline that runs the suite against MySQL 8 as well as SQLite, plus a concurrency test for issue numbering
+- An upper bound on `page` (or cursor pagination) so very deep offsets cannot cause expensive scans
+
+## License
+
+Released under the [MIT License](LICENSE).
