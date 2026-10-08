@@ -1,7 +1,8 @@
 {
     "$schema": "https://getcomposer.org/schema.json",
-    "name": "backend-engineering-lab/rest-api-design",
+    "name": "fahad-n-alharbi/laravel-rest-api-best-practices",
     "type": "project",
+    "license": "MIT",
     "description": "Issue tracker REST API demonstrating resource design, validation, filtering, pagination and a consistent error contract.",
     "keywords": ["laravel", "rest", "api", "pagination", "validation"],
     "require": {
