@@ -7,6 +7,7 @@ use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 final class IssueApiTest extends TestCase
@@ -232,6 +233,26 @@ final class IssueApiTest extends TestCase
         // Nothing from a rejected request is persisted.
         $this->assertSame(IssueStatus::Closed, $issue->fresh()->status);
         $this->assertNotSame('Changed', $issue->fresh()->title);
+    }
+
+    public function test_transitions_use_the_stored_status_not_the_one_loaded_for_the_request(): void
+    {
+        $issue = Issue::factory()->for($this->project)->create();
+
+        // Another request closes the issue right after route binding has loaded it.
+        $closed = false;
+        Issue::retrieved(function (Issue $loaded) use (&$closed): void {
+            if (! $closed) {
+                $closed = true;
+                DB::table('issues')->where('id', $loaded->id)->update(['status' => 'closed', 'closed_at' => now()]);
+            }
+        });
+
+        $this->patchJson('/api/v1/projects/API/issues/1', ['status' => 'resolved'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'invalid_status_transition');
+
+        $this->assertSame(IssueStatus::Closed, $issue->fresh()->status);
     }
 
     public function test_it_deletes_an_issue(): void

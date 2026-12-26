@@ -59,13 +59,20 @@ class IssueController
 
     public function update(UpdateIssueRequest $request, Project $project, Issue $issue): IssueResource
     {
-        $issue->fill($request->issueAttributes());
+        $issue = DB::transaction(function () use ($request, $project, $issue): Issue {
+            // Route binding loaded the issue without a lock. Read it again so the
+            // transition is checked against the current status, not a stale one.
+            $issue = $project->issues()->lockForUpdate()->findOrFail($issue->id);
+            $issue->fill($request->issueAttributes());
 
-        if ($status = $request->targetStatus()) {
-            $issue->transitionTo($status);
-        }
+            if ($status = $request->targetStatus()) {
+                $issue->transitionTo($status);
+            }
 
-        $issue->save();
+            $issue->save();
+
+            return $issue;
+        });
 
         return new IssueResource($issue->setRelation('project', $project));
     }
