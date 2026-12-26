@@ -1,8 +1,10 @@
 # Changelog
 
-## Unreleased
+## 1.0.0 - 2026-12-26
 
-### Breaking changes
+First tagged release. The changes below are relative to the untagged code on `main` before this date (`d901cc4`).
+
+### Breaking changes for API clients
 
 Clients that relied on lenient input need to change these requests.
 
@@ -18,6 +20,17 @@ Clients that relied on lenient input need to change these requests.
 | Invalid UTF-8 in a query string | Accepted | 400 |
 
 The accepted filters are `search` for projects, and `status`, `priority`, `search` and `due_before` for issues. Remove any other `filter[...]` key. An empty value such as `filter[status]=` still means no filter.
+
+### Upgrading an existing checkout to Laravel 13
+
+The project moves from Laravel 12 to 13 and from PHPUnit 11 to 12. The PHP requirement stays at 8.3, and there are no new migrations or environment variables.
+
+```bash
+git pull
+composer install
+```
+
+None of the framework changes in the [upgrade guide](https://laravel.com/docs/13.x/upgrade) affect this code. The project uses no cache, sessions, queues or upserts. If you add caching of objects, read the section on `serializable_classes` first.
 
 ### Fixed
 
