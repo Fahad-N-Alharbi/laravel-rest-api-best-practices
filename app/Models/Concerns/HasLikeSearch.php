@@ -20,8 +20,12 @@ trait HasLikeSearch
      *
      * @param  Builder<$this>  $query
      */
-    public function scopeSearch(Builder $query, string $term): void
+    public function scopeSearch(Builder $query, ?string $term): void
     {
+        if ($term === null) {
+            return;
+        }
+
         $pattern = '%'.str_replace(['!', '%', '_'], ['!!', '!%', '!_'], $term).'%';
 
         $query->where(function (Builder $query) use ($pattern): void {

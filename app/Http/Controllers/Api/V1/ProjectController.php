@@ -9,9 +9,9 @@ use App\Http\Requests\UpdateProjectRequest;
 use App\Http\Resources\ProjectCollection;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class ProjectController
 {
@@ -19,7 +19,7 @@ class ProjectController
     {
         $query = Project::query()
             ->withCount('openIssues')
-            ->when($request->search(), fn (Builder $query, string $term) => $query->search($term));
+            ->search($request->search());
 
         $projects = $request->applySorting($query)
             ->paginate($request->perPage())
@@ -56,11 +56,17 @@ class ProjectController
      */
     public function destroy(Project $project): Response
     {
-        if ($project->openIssues()->exists()) {
-            throw new ProjectHasOpenIssues;
-        }
+        DB::transaction(function () use ($project): void {
+            // Creating or updating an issue locks the project row as well, so the
+            // check below cannot miss a change that is still being committed.
+            $project = Project::query()->lockForUpdate()->findOrFail($project->id);
 
-        $project->delete();
+            if ($project->openIssues()->exists()) {
+                throw new ProjectHasOpenIssues;
+            }
+
+            $project->delete();
+        });
 
         return response()->noContent();
     }

@@ -77,9 +77,9 @@ class ListIssuesRequest extends ListRequest
     protected function filterRules(): array
     {
         return [
-            'filter.status' => ['sometimes', 'nullable', 'array'],
+            'filter.status' => ['sometimes', 'nullable', 'array', 'min:1'],
             'filter.status.*' => ['string', Rule::enum(IssueStatus::class)],
-            'filter.priority' => ['sometimes', 'nullable', 'array'],
+            'filter.priority' => ['sometimes', 'nullable', 'array', 'min:1'],
             'filter.priority.*' => ['string', Rule::in(IssuePriority::labels())],
             'filter.search' => ['sometimes', 'nullable', 'string', 'max:100'],
             'filter.due_before' => ['sometimes', 'nullable', 'date_format:Y-m-d'],

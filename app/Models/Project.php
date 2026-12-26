@@ -7,6 +7,7 @@ use App\Models\Concerns\HasLikeSearch;
 use Database\Factories\ProjectFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\ModelNotFoundException;
 use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -68,7 +69,12 @@ class Project extends Model
         return DB::transaction(function () use ($projectId): int {
             // toBase() skips Eloquent's automatic updated_at bump: handing out
             // a number is not a change to the project itself.
-            static::query()->whereKey($projectId)->toBase()->increment('issue_counter');
+            $updated = static::query()->whereKey($projectId)->toBase()->increment('issue_counter');
+
+            // The project can be deleted after route binding has loaded it.
+            if ($updated === 0) {
+                throw (new ModelNotFoundException)->setModel(self::class, [$projectId]);
+            }
 
             return (int) static::query()->whereKey($projectId)->value('issue_counter');
         });

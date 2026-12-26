@@ -133,6 +133,17 @@ final class ProjectApiTest extends TestCase
         $this->assertDatabaseHas('projects', ['key' => 'API']);
     }
 
+    public function test_an_empty_project_key_is_rejected_on_update(): void
+    {
+        Project::factory()->create(['key' => 'API']);
+
+        foreach ([null, ''] as $key) {
+            $this->patchJson('/api/v1/projects/API', ['key' => $key])
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['key'], 'error.details');
+        }
+    }
+
     public function test_deleting_a_project_with_unresolved_issues_is_a_conflict(): void
     {
         $project = Project::factory()->create(['key' => 'API']);

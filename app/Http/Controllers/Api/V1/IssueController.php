@@ -22,7 +22,7 @@ class IssueController
             ->whereBelongsTo($project)
             ->when($request->statuses(), fn (Builder $query, array $statuses) => $query->whereIn('status', $statuses))
             ->when($request->priorities(), fn (Builder $query, array $priorities) => $query->whereIn('priority', $priorities))
-            ->when($request->search(), fn (Builder $query, string $term) => $query->search($term))
+            ->search($request->search())
             ->when($request->dueBefore(), fn (Builder $query, string $date) => $query->where('due_date', '<', $date));
 
         $issues = $request->applySorting($query)
@@ -60,6 +60,9 @@ class IssueController
     public function update(UpdateIssueRequest $request, Project $project, Issue $issue): IssueResource
     {
         $issue = DB::transaction(function () use ($request, $project, $issue): Issue {
+            // Project deletion locks the project first too, so the two cannot deadlock.
+            Project::query()->sharedLock()->findOrFail($project->id);
+
             // Route binding loaded the issue without a lock. Read it again so the
             // transition is checked against the current status, not a stale one.
             $issue = $project->issues()->lockForUpdate()->findOrFail($issue->id);

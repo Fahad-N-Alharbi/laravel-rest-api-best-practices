@@ -16,8 +16,8 @@ use Symfony\Bridge\PsrHttpMessage\Factory\PsrHttpFactory;
 use Tests\TestCase;
 
 /**
- * Validates real responses against docs/openapi.yaml, so the document
- * cannot drift from the code without a failing test.
+ * Checks response bodies and the list of routes against docs/openapi.yaml.
+ * Request parameters and bodies in the document are not checked.
  */
 final class OpenApiContractTest extends TestCase
 {
@@ -44,6 +44,7 @@ final class OpenApiContractTest extends TestCase
     {
         $this->assertContract(201, 'post', self::PROJECTS, $this->postJson('/api/v1/projects', ['key' => 'API', 'name' => 'Public API']));
         $this->assertContract(422, 'post', self::PROJECTS, $this->postJson('/api/v1/projects', []));
+        $this->assertContract(400, 'post', self::PROJECTS, $this->post('/api/v1/projects', ['key' => 'WEB', 'name' => "\xff"]));
         $this->assertContract(200, 'get', self::PROJECTS, $this->getJson('/api/v1/projects'));
         $this->assertContract(422, 'get', self::PROJECTS, $this->getJson('/api/v1/projects?sort=password'));
         $this->assertContract(200, 'get', self::PROJECT, $this->getJson('/api/v1/projects/API'));
