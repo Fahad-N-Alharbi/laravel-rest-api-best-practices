@@ -25,10 +25,10 @@ class ListIssuesRequest extends ListRequest
      */
     public function priorities(): array
     {
-        return array_map(
+        return array_values(array_map(
             fn (string $label): int => IssuePriority::fromLabel($label)->value,
             $this->validated('filter.priority') ?? [],
-        );
+        ));
     }
 
     public function search(): ?string

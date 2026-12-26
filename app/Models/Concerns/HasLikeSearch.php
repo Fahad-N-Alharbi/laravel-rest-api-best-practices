@@ -17,6 +17,8 @@ trait HasLikeSearch
      * "Contains" search where % and _ typed by the client are matched
      * literally instead of acting as wildcards. "!" is used as the escape
      * character because backslash escaping differs between MySQL and SQLite.
+     *
+     * @param  Builder<$this>  $query
      */
     public function scopeSearch(Builder $query, string $term): void
     {

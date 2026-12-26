@@ -84,7 +84,7 @@ class Issue extends Model
         }
 
         $this->status = $target;
-        $this->closed_at = $target === IssueStatus::Closed ? now() : null;
+        $this->closed_at = $target === IssueStatus::Closed ? CarbonImmutable::now() : null;
     }
 
     /**
