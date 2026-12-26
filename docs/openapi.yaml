@@ -31,6 +31,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     post:
       operationId: createProject
@@ -54,6 +55,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
   /projects/{project}:
@@ -88,6 +90,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/ProjectResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     delete:
@@ -137,6 +140,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/IssueList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
     post:
@@ -163,6 +167,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/IssueResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422': { $ref: '#/components/responses/ValidationFailed' }
 
@@ -209,6 +214,7 @@ paths:
           content:
             application/json:
               schema: { $ref: '#/components/schemas/IssueResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
         '404': { $ref: '#/components/responses/NotFound' }
         '422':
           description: Invalid input (validation_failed) or a transition the workflow does not allow (invalid_status_transition)
@@ -244,6 +250,11 @@ components:
       schema: { type: string, format: uri }
 
   responses:
+    BadRequest:
+      description: The body is not valid JSON, or the input contains invalid UTF-8 (bad_request)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
     NotFound:
       description: Unknown project key, issue number or route (not_found)
       content:
@@ -358,6 +369,15 @@ components:
           additionalProperties: false
           required: [code, message]
           properties:
-            code: { type: string, example: validation_failed }
+            code:
+              type: string
+              enum:
+                - validation_failed
+                - invalid_status_transition
+                - project_has_open_issues
+                - bad_request
+                - not_found
+                - method_not_allowed
+                - server_error
             message: { type: string }
             details: { type: object }

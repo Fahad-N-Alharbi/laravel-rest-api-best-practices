@@ -56,4 +56,20 @@ final class ErrorHandlingTest extends TestCase
             ->assertJsonPath('error.details.exception', RuntimeException::class)
             ->assertJsonPath('error.details.message', 'Visible while debugging');
     }
+
+    public function test_malformed_json_is_a_bad_request(): void
+    {
+        $this->call('PATCH', '/api/v1/projects/API', server: ['CONTENT_TYPE' => 'application/json'], content: '{bad')
+            ->assertBadRequest()
+            ->assertJsonPath('error.code', 'bad_request');
+    }
+
+    public function test_invalid_utf8_is_a_bad_request(): void
+    {
+        $this->post('/api/v1/projects', ['key' => 'API', 'name' => "\xff"])
+            ->assertBadRequest()
+            ->assertJsonPath('error.code', 'bad_request');
+
+        $this->get('/api/v1/projects?filter[search]=%ff')->assertBadRequest();
+    }
 }
