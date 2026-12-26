@@ -2,7 +2,7 @@
 
 [![ci](https://github.com/Fahad-N-Alharbi/laravel-rest-api-best-practices/actions/workflows/ci.yml/badge.svg)](https://github.com/Fahad-N-Alharbi/laravel-rest-api-best-practices/actions/workflows/ci.yml)
 
-A small issue-tracker API built with Laravel. The domain is only projects and their issues, so the focus stays on the API itself: resource naming, validation, response shapes, pagination, filtering and error handling.
+A small issue-tracker API built with Laravel 13. The domain is only projects and their issues, so the focus stays on the API itself: resource naming, validation, response shapes, pagination, filtering and error handling.
 
 ## What it solves
 

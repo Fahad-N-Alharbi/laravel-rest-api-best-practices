@@ -32,6 +32,7 @@ trait HasLikeSearch
             $grammar = $query->getQuery()->getGrammar();
 
             foreach ($this->searchableColumns() as $column) {
+                // @phpstan-ignore argument.type (the column comes from searchableColumns(), not from input)
                 $query->orWhereRaw($grammar->wrap($column)." LIKE ? ESCAPE '!'", [$pattern]);
             }
         });
