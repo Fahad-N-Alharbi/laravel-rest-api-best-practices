@@ -13,7 +13,7 @@ class UpdateProjectRequest extends FormRequest
     {
         return [
             // Changing the key would break every issue URL clients have stored.
-            'key' => ['prohibited'],
+            'key' => ['missing'],
             'name' => ['sometimes', 'required', 'string', 'max:120'],
             'description' => ['sometimes', 'nullable', 'string', 'max:5000'],
         ];
@@ -25,7 +25,7 @@ class UpdateProjectRequest extends FormRequest
     public function messages(): array
     {
         return [
-            'key.prohibited' => 'The project key cannot be changed after creation.',
+            'key.missing' => 'The project key cannot be changed after creation.',
         ];
     }
 }

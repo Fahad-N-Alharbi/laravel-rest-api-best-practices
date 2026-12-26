@@ -7,6 +7,8 @@ use App\Enums\IssueStatus;
 use App\Models\Issue;
 use App\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 final class IssueApiTest extends TestCase
@@ -148,6 +150,64 @@ final class IssueApiTest extends TestCase
             ->assertJsonValidationErrors(['filter.status.1', 'sort', 'per_page'], 'error.details');
     }
 
+    public function test_it_rejects_sort_fields_with_repeated_prefixes(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?sort=--priority')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sort'], 'error.details');
+    }
+
+    public function test_it_rejects_unknown_filters(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?filter[statuss]=open')
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.filter.0', 'The filter parameter only accepts: status, priority, search, due_before.');
+    }
+
+    public function test_it_rejects_list_filters_without_values(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?filter[status]=,&filter[priority]=,')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['filter.status', 'filter.priority'], 'error.details');
+    }
+
+    public function test_it_searches_for_zero(): void
+    {
+        Issue::factory()->for($this->project)->create(['title' => 'Upgrade to 2.0']);
+        Issue::factory()->for($this->project)->create(['title' => 'Fix login']);
+
+        $this->getJson('/api/v1/projects/API/issues?filter[search]=0')
+            ->assertOk()
+            ->assertJsonPath('data.*.number', [1]);
+    }
+
+    public function test_a_status_is_rejected_on_create_even_when_empty(): void
+    {
+        $this->postJson('/api/v1/projects/API/issues', ['title' => 'New', 'status' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status'], 'error.details');
+    }
+
+    public function test_a_failed_create_rolls_the_issue_counter_back(): void
+    {
+        Issue::created(fn () => throw new RuntimeException('failed after insert'));
+
+        $this->postJson('/api/v1/projects/API/issues', ['title' => 'New'])->assertServerError();
+
+        $this->assertSame(0, $this->project->fresh()->issue_counter);
+    }
+
+    public function test_it_limits_the_page_number(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?page=10000')->assertOk();
+
+        foreach (['10001', (string) PHP_INT_MAX] as $page) {
+            $this->getJson("/api/v1/projects/API/issues?page={$page}")
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['page'], 'error.details');
+        }
+    }
+
     public function test_pagination_links_keep_the_active_filters(): void
     {
         Issue::factory()->for($this->project)->count(3)->create();
@@ -207,6 +267,26 @@ final class IssueApiTest extends TestCase
         // Nothing from a rejected request is persisted.
         $this->assertSame(IssueStatus::Closed, $issue->fresh()->status);
         $this->assertNotSame('Changed', $issue->fresh()->title);
+    }
+
+    public function test_transitions_use_the_stored_status_not_the_one_loaded_for_the_request(): void
+    {
+        $issue = Issue::factory()->for($this->project)->create();
+
+        // Another request closes the issue right after route binding has loaded it.
+        $closed = false;
+        Issue::retrieved(function (Issue $loaded) use (&$closed): void {
+            if (! $closed) {
+                $closed = true;
+                DB::table('issues')->where('id', $loaded->id)->update(['status' => 'closed', 'closed_at' => now()]);
+            }
+        });
+
+        $this->patchJson('/api/v1/projects/API/issues/1', ['status' => 'resolved'])
+            ->assertUnprocessable()
+            ->assertJsonPath('error.code', 'invalid_status_transition');
+
+        $this->assertSame(IssueStatus::Closed, $issue->fresh()->status);
     }
 
     public function test_it_deletes_an_issue(): void

@@ -1,0 +1,383 @@
+openapi: 3.0.3
+info:
+  title: Issue Tracker API
+  version: 1.0.0
+  description: Projects and their issues, with one contract for lists, errors and status changes.
+  license:
+    name: MIT
+    url: https://opensource.org/licenses/MIT
+servers:
+  - url: http://localhost:8000/api/v1
+
+paths:
+  /projects:
+    get:
+      operationId: listProjects
+      summary: List projects
+      parameters:
+        - name: filter[search]
+          in: query
+          description: Substring of the name or key. Wildcards are matched literally.
+          schema: { type: string, maxLength: 100 }
+        - name: sort
+          in: query
+          description: 'Comma-separated: name (default), key, created_at. Prefix with - for descending.'
+          schema: { type: string, example: '-created_at' }
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: A page of projects
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      operationId: createProject
+      summary: Create a project
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [key, name]
+              properties:
+                key: { $ref: '#/components/schemas/ProjectKey' }
+                name: { type: string, maxLength: 120 }
+                description: { type: string, nullable: true, maxLength: 5000 }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /projects/{project}:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: showProject
+      summary: Show a project
+      responses:
+        '200':
+          description: The project
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateProject
+      summary: Update the name or description
+      description: PUT is routed to the same action and has the same partial-update semantics.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                name: { type: string, maxLength: 120 }
+                description: { type: string, nullable: true, maxLength: 5000 }
+      responses:
+        '200':
+          description: The updated project
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ProjectResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    delete:
+      operationId: deleteProject
+      summary: Delete a project and its finished issues
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '409':
+          description: The project still has open or in-progress issues (project_has_open_issues)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+
+  /projects/{project}/issues:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+    get:
+      operationId: listIssues
+      summary: List the issues of a project
+      parameters:
+        - name: filter[status]
+          in: query
+          description: 'Comma-separated: open, in_progress, resolved, closed'
+          schema: { type: string, example: 'open,in_progress' }
+        - name: filter[priority]
+          in: query
+          description: 'Comma-separated: low, medium, high, critical'
+          schema: { type: string, example: 'high,critical' }
+        - name: filter[search]
+          in: query
+          description: Substring of the title. Wildcards are matched literally.
+          schema: { type: string, maxLength: 100 }
+        - name: filter[due_before]
+          in: query
+          description: Exclusive upper bound
+          schema: { type: string, format: date }
+        - name: sort
+          in: query
+          description: 'Comma-separated: number, priority, due_date, created_at, updated_at. Prefix with - for descending. Default -created_at.'
+          schema: { type: string, example: '-priority,due_date' }
+        - $ref: '#/components/parameters/PerPage'
+        - $ref: '#/components/parameters/Page'
+      responses:
+        '200':
+          description: A page of issues
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueList' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+    post:
+      operationId: createIssue
+      summary: Create an issue
+      description: New issues are always open. Sending a status is rejected.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              required: [title]
+              properties:
+                title: { type: string, maxLength: 200 }
+                description: { type: string, nullable: true, maxLength: 10000 }
+                priority: { $ref: '#/components/schemas/Priority' }
+                due_date: { type: string, format: date, nullable: true, description: Today or later }
+      responses:
+        '201':
+          description: Created
+          headers:
+            Location: { $ref: '#/components/headers/Location' }
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422': { $ref: '#/components/responses/ValidationFailed' }
+
+  /projects/{project}/issues/{issue}:
+    parameters:
+      - $ref: '#/components/parameters/Project'
+      - name: issue
+        in: path
+        required: true
+        description: The issue number within the project
+        schema: { type: integer, minimum: 1 }
+    get:
+      operationId: showIssue
+      summary: Show an issue
+      responses:
+        '200':
+          description: The issue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueResponse' }
+        '404': { $ref: '#/components/responses/NotFound' }
+    patch:
+      operationId: updateIssue
+      summary: Update fields or move the issue through the workflow
+      description: >-
+        Allowed transitions: open to in_progress, resolved or closed; in_progress to open,
+        resolved or closed; resolved to open or closed; closed to open. PUT is routed to the
+        same action and has the same partial-update semantics.
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              type: object
+              properties:
+                title: { type: string, maxLength: 200 }
+                description: { type: string, nullable: true, maxLength: 10000 }
+                priority: { $ref: '#/components/schemas/Priority' }
+                due_date: { type: string, format: date, nullable: true }
+                status: { $ref: '#/components/schemas/Status' }
+      responses:
+        '200':
+          description: The updated issue
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/IssueResponse' }
+        '400': { $ref: '#/components/responses/BadRequest' }
+        '404': { $ref: '#/components/responses/NotFound' }
+        '422':
+          description: Invalid input (validation_failed) or a transition the workflow does not allow (invalid_status_transition)
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Error' }
+    delete:
+      operationId: deleteIssue
+      summary: Delete an issue
+      responses:
+        '204': { description: Deleted }
+        '404': { $ref: '#/components/responses/NotFound' }
+
+components:
+  parameters:
+    Project:
+      name: project
+      in: path
+      required: true
+      schema: { $ref: '#/components/schemas/ProjectKey' }
+    PerPage:
+      name: per_page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 100, default: 15 }
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 10000, default: 1 }
+
+  headers:
+    Location:
+      required: true
+      schema: { type: string, format: uri }
+
+  responses:
+    BadRequest:
+      description: The JSON body is malformed or not an object, or the input contains invalid UTF-8 (bad_request)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    NotFound:
+      description: Unknown project key, issue number or route (not_found)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+    ValidationFailed:
+      description: Invalid input. details maps each field to its messages (validation_failed)
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    ProjectKey:
+      type: string
+      pattern: '^[A-Z][A-Z0-9]{1,9}$'
+      example: API
+    Status:
+      type: string
+      enum: [open, in_progress, resolved, closed]
+    Priority:
+      type: string
+      enum: [low, medium, high, critical]
+      default: medium
+    Project:
+      type: object
+      additionalProperties: false
+      required: [key, name, description, open_issues_count, created_at, updated_at, links]
+      properties:
+        key: { $ref: '#/components/schemas/ProjectKey' }
+        name: { type: string }
+        description: { type: string, nullable: true }
+        open_issues_count: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        links:
+          type: object
+          additionalProperties: false
+          required: [self, issues]
+          properties:
+            self: { type: string, format: uri }
+            issues: { type: string, format: uri }
+    Issue:
+      type: object
+      additionalProperties: false
+      required: [key, number, title, description, status, priority, due_date, closed_at, created_at, updated_at, links]
+      properties:
+        key: { type: string, example: API-12 }
+        number: { type: integer, minimum: 1 }
+        title: { type: string }
+        description: { type: string, nullable: true }
+        status: { $ref: '#/components/schemas/Status' }
+        priority: { $ref: '#/components/schemas/Priority' }
+        due_date: { type: string, format: date, nullable: true }
+        closed_at: { type: string, format: date-time, nullable: true }
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+        links:
+          type: object
+          additionalProperties: false
+          required: [self]
+          properties:
+            self: { type: string, format: uri }
+    ProjectResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Project' }
+    IssueResponse:
+      type: object
+      required: [data]
+      properties:
+        data: { $ref: '#/components/schemas/Issue' }
+    ProjectList:
+      type: object
+      required: [data, meta, links]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Project' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+        links: { $ref: '#/components/schemas/PageLinks' }
+    IssueList:
+      type: object
+      required: [data, meta, links]
+      properties:
+        data: { type: array, items: { $ref: '#/components/schemas/Issue' } }
+        meta: { $ref: '#/components/schemas/PageMeta' }
+        links: { $ref: '#/components/schemas/PageLinks' }
+    PageMeta:
+      type: object
+      additionalProperties: false
+      required: [current_page, per_page, total, last_page]
+      properties:
+        current_page: { type: integer }
+        per_page: { type: integer }
+        total: { type: integer }
+        last_page: { type: integer }
+    PageLinks:
+      type: object
+      additionalProperties: false
+      required: [first, last, prev, next]
+      properties:
+        first: { type: string, format: uri }
+        last: { type: string, format: uri }
+        prev: { type: string, format: uri, nullable: true }
+        next: { type: string, format: uri, nullable: true }
+    Error:
+      type: object
+      additionalProperties: false
+      required: [error]
+      properties:
+        error:
+          type: object
+          additionalProperties: false
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              enum:
+                - validation_failed
+                - invalid_status_transition
+                - project_has_open_issues
+                - bad_request
+                - not_found
+                - method_not_allowed
+                - server_error
+            message: { type: string }
+            details: { type: object }
