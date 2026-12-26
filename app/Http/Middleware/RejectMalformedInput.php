@@ -20,8 +20,8 @@ final class RejectMalformedInput
     {
         $body = $request->getContent();
 
-        if ($request->isJson() && $body !== '' && ! json_validate($body)) {
-            abort(400, 'The request body is not valid JSON.');
+        if ($request->isJson() && $body !== '' && ! is_array(json_decode($body, true))) {
+            abort(400, 'The request body must be a JSON object.');
         }
 
         if (! mb_check_encoding($request->input(), 'UTF-8')) {

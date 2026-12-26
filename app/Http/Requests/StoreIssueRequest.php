@@ -25,4 +25,14 @@ class StoreIssueRequest extends FormRequest
             'status' => ['missing'],
         ];
     }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'status.missing' => 'New issues always start as open. Change the status with PATCH.',
+        ];
+    }
 }
