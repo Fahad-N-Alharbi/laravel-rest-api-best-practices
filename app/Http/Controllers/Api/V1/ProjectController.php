@@ -11,6 +11,7 @@ use App\Http\Resources\ProjectResource;
 use App\Models\Project;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
+use Illuminate\Support\Facades\DB;
 
 class ProjectController
 {
@@ -55,11 +56,17 @@ class ProjectController
      */
     public function destroy(Project $project): Response
     {
-        if ($project->openIssues()->exists()) {
-            throw new ProjectHasOpenIssues;
-        }
+        DB::transaction(function () use ($project): void {
+            // The project lock blocks new issues until the delete commits. The
+            // locking read on issues waits for a concurrent reopen.
+            $project = Project::query()->lockForUpdate()->findOrFail($project->id);
 
-        $project->delete();
+            if ($project->openIssues()->lockForUpdate()->first() !== null) {
+                throw new ProjectHasOpenIssues;
+            }
+
+            $project->delete();
+        });
 
         return response()->noContent();
     }
