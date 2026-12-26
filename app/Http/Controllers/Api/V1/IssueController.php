@@ -22,7 +22,7 @@ class IssueController
             ->whereBelongsTo($project)
             ->when($request->statuses(), fn (Builder $query, array $statuses) => $query->whereIn('status', $statuses))
             ->when($request->priorities(), fn (Builder $query, array $priorities) => $query->whereIn('priority', $priorities))
-            ->when($request->search(), fn (Builder $query, string $term) => $query->search($term))
+            ->search($request->search())
             ->when($request->dueBefore(), fn (Builder $query, string $date) => $query->where('due_date', '<', $date));
 
         $issues = $request->applySorting($query)

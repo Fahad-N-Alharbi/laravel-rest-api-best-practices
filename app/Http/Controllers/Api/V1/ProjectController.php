@@ -9,7 +9,6 @@ use App\Http\Requests\UpdateProjectRequest;
 use App\Http\Resources\ProjectCollection;
 use App\Http\Resources\ProjectResource;
 use App\Models\Project;
-use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Response;
 
@@ -19,7 +18,7 @@ class ProjectController
     {
         $query = Project::query()
             ->withCount('openIssues')
-            ->when($request->search(), fn (Builder $query, string $term) => $query->search($term));
+            ->search($request->search());
 
         $projects = $request->applySorting($query)
             ->paginate($request->perPage())

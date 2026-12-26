@@ -8,6 +8,7 @@ use App\Models\Issue;
 use App\Models\Project;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
+use RuntimeException;
 use Tests\TestCase;
 
 final class IssueApiTest extends TestCase
@@ -161,6 +162,39 @@ final class IssueApiTest extends TestCase
         $this->getJson('/api/v1/projects/API/issues?filter[statuss]=open')
             ->assertUnprocessable()
             ->assertJsonPath('error.details.filter.0', 'The filter parameter only accepts: status, priority, search, due_before.');
+    }
+
+    public function test_it_rejects_list_filters_without_values(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?filter[status]=,&filter[priority]=,')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['filter.status', 'filter.priority'], 'error.details');
+    }
+
+    public function test_it_searches_for_zero(): void
+    {
+        Issue::factory()->for($this->project)->create(['title' => 'Upgrade to 2.0']);
+        Issue::factory()->for($this->project)->create(['title' => 'Fix login']);
+
+        $this->getJson('/api/v1/projects/API/issues?filter[search]=0')
+            ->assertOk()
+            ->assertJsonPath('data.*.number', [1]);
+    }
+
+    public function test_a_status_is_rejected_on_create_even_when_empty(): void
+    {
+        $this->postJson('/api/v1/projects/API/issues', ['title' => 'New', 'status' => null])
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['status'], 'error.details');
+    }
+
+    public function test_a_failed_create_rolls_the_issue_counter_back(): void
+    {
+        Issue::created(fn () => throw new RuntimeException('failed after insert'));
+
+        $this->postJson('/api/v1/projects/API/issues', ['title' => 'New'])->assertServerError();
+
+        $this->assertSame(0, $this->project->fresh()->issue_counter);
     }
 
     public function test_it_limits_the_page_number(): void
