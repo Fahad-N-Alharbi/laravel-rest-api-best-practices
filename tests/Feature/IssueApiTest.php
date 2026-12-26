@@ -148,6 +148,31 @@ final class IssueApiTest extends TestCase
             ->assertJsonValidationErrors(['filter.status.1', 'sort', 'per_page'], 'error.details');
     }
 
+    public function test_it_rejects_sort_fields_with_repeated_prefixes(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?sort=--priority')
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors(['sort'], 'error.details');
+    }
+
+    public function test_it_rejects_unknown_filters(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?filter[statuss]=open')
+            ->assertUnprocessable()
+            ->assertJsonPath('error.details.filter.0', 'The filter parameter only accepts: status, priority, search, due_before.');
+    }
+
+    public function test_it_limits_the_page_number(): void
+    {
+        $this->getJson('/api/v1/projects/API/issues?page=10000')->assertOk();
+
+        foreach (['10001', (string) PHP_INT_MAX] as $page) {
+            $this->getJson("/api/v1/projects/API/issues?page={$page}")
+                ->assertUnprocessable()
+                ->assertJsonValidationErrors(['page'], 'error.details');
+        }
+    }
+
     public function test_pagination_links_keep_the_active_filters(): void
     {
         Issue::factory()->for($this->project)->count(3)->create();
