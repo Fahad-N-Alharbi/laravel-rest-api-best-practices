@@ -55,7 +55,7 @@ final class ConcurrencyTest extends TestCase
         $issue = Issue::factory()->for($this->project)->create();
 
         $status = $this->sendDuring(
-            fn () => $issue->forceFill(['status' => IssueStatus::Closed, 'closed_at' => now()])->save(),
+            fn () => $this->patchJson('/api/v1/projects/API/issues/1', ['status' => 'closed'])->assertOk(),
             'PATCH', '/api/v1/projects/API/issues/1', ['status' => 'resolved'],
         );
 
@@ -66,7 +66,7 @@ final class ConcurrencyTest extends TestCase
     public function test_a_project_is_not_deleted_while_an_issue_is_being_created(): void
     {
         $status = $this->sendDuring(
-            fn () => $this->project->issues()->create(['title' => 'New']),
+            fn () => $this->postJson('/api/v1/projects/API/issues', ['title' => 'New'])->assertCreated(),
             'DELETE', '/api/v1/projects/API',
         );
 
@@ -79,7 +79,7 @@ final class ConcurrencyTest extends TestCase
         $issue = Issue::factory()->for($this->project)->status(IssueStatus::Closed)->create();
 
         $status = $this->sendDuring(
-            fn () => $issue->forceFill(['status' => IssueStatus::Open, 'closed_at' => null])->save(),
+            fn () => $this->patchJson('/api/v1/projects/API/issues/1', ['status' => 'open'])->assertOk(),
             'DELETE', '/api/v1/projects/API',
         );
 
@@ -90,8 +90,20 @@ final class ConcurrencyTest extends TestCase
     public function test_creating_an_issue_in_a_project_being_deleted_returns_404(): void
     {
         $status = $this->sendDuring(
-            fn () => $this->project->delete(),
+            fn () => $this->deleteJson('/api/v1/projects/API')->assertNoContent(),
             'POST', '/api/v1/projects/API/issues', ['title' => 'New'],
+        );
+
+        $this->assertSame(404, $status);
+    }
+
+    public function test_updating_an_issue_in_a_project_being_deleted_returns_404(): void
+    {
+        Issue::factory()->for($this->project)->status(IssueStatus::Closed)->create();
+
+        $status = $this->sendDuring(
+            fn () => $this->deleteJson('/api/v1/projects/API')->assertNoContent(),
+            'PATCH', '/api/v1/projects/API/issues/1', ['status' => 'open'],
         );
 
         $this->assertSame(404, $status);

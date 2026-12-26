@@ -60,6 +60,9 @@ class IssueController
     public function update(UpdateIssueRequest $request, Project $project, Issue $issue): IssueResource
     {
         $issue = DB::transaction(function () use ($request, $project, $issue): Issue {
+            // Project deletion locks the project first too, so the two cannot deadlock.
+            Project::query()->sharedLock()->findOrFail($project->id);
+
             // Route binding loaded the issue without a lock. Read it again so the
             // transition is checked against the current status, not a stale one.
             $issue = $project->issues()->lockForUpdate()->findOrFail($issue->id);

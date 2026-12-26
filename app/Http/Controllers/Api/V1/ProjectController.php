@@ -57,11 +57,11 @@ class ProjectController
     public function destroy(Project $project): Response
     {
         DB::transaction(function () use ($project): void {
-            // The project lock blocks new issues until the delete commits. The
-            // locking read on issues waits for a concurrent reopen.
+            // Creating or updating an issue locks the project row as well, so the
+            // check below cannot miss a change that is still being committed.
             $project = Project::query()->lockForUpdate()->findOrFail($project->id);
 
-            if ($project->openIssues()->lockForUpdate()->first() !== null) {
+            if ($project->openIssues()->exists()) {
                 throw new ProjectHasOpenIssues;
             }
 

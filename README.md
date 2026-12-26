@@ -71,7 +71,7 @@ tests/                      Feature (HTTP contract) + Unit (workflow rules)
 
 **Status changes go through a workflow, not mass assignment.** `status` is not fillable. `PATCH` with a `status` field calls `Issue::transitionTo()`, which applies the rules in `IssueStatus::allowedTransitions()` and maintains `closed_at`. A rejected transition returns the allowed targets in `error.details.allowed`. The update reads the issue again with `FOR UPDATE`, so the check runs against the current status and not the one route binding loaded.
 
-**Deleting a project is atomic.** The delete locks the project row and reads its unresolved issues with `FOR UPDATE`. An issue that is being created or reopened at the same moment is either seen, and the delete returns `409`, or is refused with `404` because the project is gone.
+**Deleting a project is atomic.** The delete locks the project row before it checks for unresolved issues. Creating an issue locks the same row, and updating one takes a shared lock on it. A change made at the same moment is either seen, and the delete returns `409`, or is refused with `404` because the project is gone.
 
 **Strict validation of list parameters.** An unknown filter, a filter list with no values (`filter[status]=,`), an unknown sort field, an unknown status value, `per_page` above 100 or `page` above 10,000 returns `422`. Ignoring bad parameters looks friendly, but it hides client bugs and returns data the client did not ask for.
 
@@ -166,7 +166,7 @@ Every error uses the same envelope:
 
 | Status | `code` | When |
 |---|---|---|
-| 400 | `bad_request` | The body is not valid JSON, or the input contains invalid UTF-8 |
+| 400 | `bad_request` | The JSON body is malformed or not an object, or the input contains invalid UTF-8 |
 | 404 | `not_found` | Unknown route, project key or issue number |
 | 405 | `method_not_allowed` | The endpoint does not support the method |
 | 409 | `project_has_open_issues` | Deleting a project with open or in-progress issues |
