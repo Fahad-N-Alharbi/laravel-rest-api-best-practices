@@ -1,6 +1,6 @@
 # Changelog
 
-## 1.0.0 - 2026-12-26
+## 1.0.0 - 2026-12-27
 
 First tagged release. The changes below are relative to the untagged code on `main` before this date (`d901cc4`).
 
@@ -41,6 +41,7 @@ None of the framework changes in the [upgrade guide](https://laravel.com/docs/13
 - `filter[search]=0` returned every row.
 - Errors for a URL path with invalid UTF-8 did not use the error envelope.
 - `composer install` failed on PHP 8.3 because the lock file needed PHP 8.4.
+- Carbon is updated to 3.17.0, which fixes two published denial-of-service advisories (GHSA-5cvh-686p-h46c, GHSA-3hfg-7jjg-93f8).
 
 ### Added
 
